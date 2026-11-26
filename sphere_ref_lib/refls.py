@@ -38,7 +38,7 @@ def params():
 
     return tlist, fp_nc, height, ref_coords, plot_colors, cycle, sigma_thetas, sigma_phis, sigma_theta_rads, sigma_phi_rads
 
-def calc(tlist, height, ref_coords, sigma_thetas, sigma_phis):
+def calc(tlist, height, ref_coords, sigma_thetas, sigma_phis, ampl_mode=False):
 
     ths = np.arange(0,91,1) #入射角(0-90deg)
     ths_rad = np.radians(ths)
@@ -56,6 +56,11 @@ def calc(tlist, height, ref_coords, sigma_thetas, sigma_phis):
         aldic[t] = ald # targetをキーとする辞書
 
         rtm, rte, rave = srl.get_reflection_rate_angle(ths_rad, e0, e1)
+
+        if ampl_mode==True:
+            rtm = np.sqrt(rtm)
+            rte = np.sqrt(rte)
+            rave = (rtm + rte) / 2
 
         ref_p = np.array([Rfd_power.T * rte, Rfd_power.T * rtm, Rfd_power.T * rave])
         ref_p = np.absolute(ref_p)
@@ -92,6 +97,10 @@ def calc(tlist, height, ref_coords, sigma_thetas, sigma_phis):
         drs_p_bc = drs_p_bc.assign_coords(wavelength=("target", [lm])) #targetごとに波長を保存
 
         drs_p = drs_p_bc if t == tlist[0] else xr.concat([drs_p, drs_p_bc], dim="target", join="outer", coords="minimal")
+
+    # 振幅/電力のどちらで計算したかの印(スカラー座標なので sel や演算後も残る)
+    drs_p = drs_p.assign_coords(ampl_mode=int(ampl_mode)) # netCDF保存用にboolではなくintで保持
+    drs_p.attrs["quantity"] = "amplitude" if ampl_mode else "power"
 
     return drs_p, aldic
 

@@ -33,3 +33,40 @@ def docp(dr_p):
     docp = 2 * axr / (axr**2 + 1)
 
     return axr, docp
+
+def calc_disdif(ald):
+    alpha = ald
+    H = ald.columns
+    theta = ald.index
+    Hax, thax = np.meshgrid(H, theta)
+    R = 1
+
+    AS = np.sqrt( R ** 2 + (R + Hax) ** 2 - 2 * R * (R + Hax) * np.cos(alpha - thax) )
+
+    dL = AS * (1 + np.cos)
+
+    return dL
+
+def calc_phasedif(dL, wl, fixed=False):
+    dph = dL / wl * 2 * np.pi
+    if fixed == True:
+        dph += np.pi
+
+    return dph
+
+def inc_ref_pol(aldic, dph, inc_axr=1):
+
+    for t in aldic:
+        ald = aldic[t]
+        e1, e2, H_obs, D_moon, R_moon, tandelta = srl.get_default_param(t)
+        e0 = 1
+        H = ald.columns
+        theta = ald.index
+        ths_rad = np.deg2rad(theta)
+
+        rtm, rte, rave = srl.get_reflection_rate_angle(ths_rad, e0, e1)
+        rtm_amp, rte_amp = np.sqrt(rtm), np.sqrt(rte) # 振幅の反射率になおす
+
+        ganma = 2 * theta
+        i_TE = 1
+        i_TM = i_TE * inc_axr
