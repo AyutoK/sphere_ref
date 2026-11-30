@@ -35,20 +35,27 @@ def docp(dr_p):
     return axr, docp
 
 def calc_disdif(ald):
-    alpha = ald
-    H = ald.columns
-    theta = ald.index
+    alpha_deg = ald
+    H_str = ald.columns
+    theta_deg = ald.index
+
+    alpha = np.radians(alpha_deg)
+    theta = np.radians(theta_deg)
+
+    H = [float(H_str[x][2:]) for x in range(len(H_str))]
+
     Hax, thax = np.meshgrid(H, theta)
     R = 1
+    Hax -= R
 
     AS = np.sqrt( R ** 2 + (R + Hax) ** 2 - 2 * R * (R + Hax) * np.cos(alpha - thax) )
 
-    dL = AS * (1 + np.cos)
+    dL = AS * (1 + np.cos(2 * thax))
 
     return dL
 
 def calc_phasedif(dL, wl, fixed=False):
-    dph = dL / wl * 2 * np.pi
+    dph = (dL % wl) / wl * 2 * np.pi
     if fixed == True:
         dph += np.pi
 

@@ -55,15 +55,12 @@ def calc(tlist, height, ref_coords, sigma_thetas, sigma_phis, ampl_mode=False):
         Rfd_power, ald = srl.fd.square_func(R2s, ths)
         aldic[t] = ald # targetをキーとする辞書
 
-        rtm, rte, rave = srl.get_reflection_rate_angle(ths_rad, e0, e1)
-
-        if ampl_mode==True:
-            rtm = np.sqrt(rtm)
-            rte = np.sqrt(rte)
-            rave = (rtm + rte) / 2
+        rtm, rte, rave = srl.get_reflection_rate_angle(ths_rad, e0, e1, ampl_mode=ampl_mode)
 
         ref_p = np.array([Rfd_power.T * rte, Rfd_power.T * rtm, Rfd_power.T * rave])
-        ref_p = np.absolute(ref_p)
+        
+        if not ampl_mode:
+            ref_p = np.absolute(ref_p)
 
         dr_p = xr.DataArray(ref_p.T, coords=[ths, height, ref_coords], dims=["theta_s", "height", "ref_type"])
 

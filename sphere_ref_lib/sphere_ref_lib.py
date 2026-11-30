@@ -896,8 +896,13 @@ def get_reflection_rate(d, n, e0, e1):
 
     return Rtm, Rte, Rave, theta_s
 
-def get_reflection_rate_angle(theta_s, e0, e1):
-    """入射角を直接与えて Fresnel 反射率を返す。垂直入射に対応(2026/7/31)。
+def get_reflection_rate_angle(theta_s, e0, e1, ampl_mode=False):
+    """入射角を直接与えて Fresnel 反射率を返す。
+
+    version
+    ----------
+    * 垂直入射に対応(2026/7/31)
+    * 振幅の反射率を返すampl_mode変数を追加(2026/11/30)
 
     Parameters
     ----------
@@ -920,7 +925,7 @@ def get_reflection_rate_angle(theta_s, e0, e1):
     n1 = np.sqrt(e1)
 
     Rtm_0 = ((n1 - n0) / (n1 + n0))
-    Rte_0 = ((n1 - n0) / (n1 + n0))
+    Rte_0 = -((n1 - n0) / (n1 + n0)) # θ→0でのTE式 -sin(θs-θI)/sin(θs+θI) の極限と符号を揃える
 
     mask = np.where(np.isclose(theta_s, 0.0), False, True)
 
@@ -941,9 +946,11 @@ def get_reflection_rate_angle(theta_s, e0, e1):
         np.array(-np.sin(theta_s_m-theta_I_m)/np.sin(theta_s_m+theta_I_m)) # TEモード
     ])
 
-    # エネルギー反射率に変換
-    Rtm = Rtm**2
-    Rte = Rte**2
+    if ampl_mode == False:
+        # エネルギー反射率に変換
+        Rtm = Rtm**2
+        Rte = Rte**2
+    
     Rave = (Rtm + Rte) / 2
 
     return Rtm, Rte, Rave
