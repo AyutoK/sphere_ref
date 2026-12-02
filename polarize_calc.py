@@ -9,7 +9,9 @@ import pandas as pd
 
 tlist, fp_nc, height, ref_coords, plot_colors, cycle, sigma_thetas, sigma_phis, sigma_theta_rads, sigma_phi_rads = srl.refls.params()
 
-drs_p, aldic = srl.refls.calc(tlist, height, ref_coords, sigma_thetas, sigma_phis, ampl_mode=True) # ampl_mode=Trueで偏波解析用に振幅の反射率を考える
+ths_det = np.linspace(0,90,1000, endpoint=True)
+
+drs_p, aldic = srl.refls.calc(tlist, height, ref_coords, sigma_thetas, sigma_phis, ampl_mode=True, ths=ths_det) # ampl_mode=Trueで偏波解析用に振幅の反射率を考える
 
 # define target
 targ = "moon"
@@ -18,6 +20,8 @@ e1, e2, H_obs, D_moon, R_moon, tandelta = srl.get_default_param(targ)
 
 test_drs = drs_p.sel(target=targ).sel(sigma_theta=0)
 ald = aldic[targ]
+
+fp = "./output_pol/"
 
 print("")
 print("now target to:", targ)
@@ -48,8 +52,55 @@ E_in_amp = 1
 
 E_obs_amp = E_in_amp * (1 + test_drs1 * np.cos(dph))
 
-E_obs_amp
+h_lab = E_obs_amp.coords["height"].values
 
 #%%
-fig, ax = uplt.subplots(figsize=(8,5))
-ax.plot(E_obs_amp.sel(height=1))
+xmin = 35
+xmax = 45
+
+fig, ax = uplt.subplots(figsize=(8,5), suptitle="Amplitude of incident+reflection <TE mode>")
+ax.plot(ald, E_obs_amp, cycle=cycle, label=[f"{h_lab[x]}km" for x in range(len(h_lab))], legend="ur")
+ax.format(xlim=(xmin,xmax),xlabel="s/c angle", ylabel="amplitude of mixed radio wave")
+fig.savefig(fp + f"amp_inc_ref_TE_{xmin}-{xmax}.png")
+
+uplt.show()
+
+#%%
+# 偏波解析2: TMモードの干渉
+
+test_drs2 = test_drs.sel(ref_type="TM")
+
+wl = int(test_drs2["wavelength"].values)
+
+# 位相差0とpiの2パターンで計算
+dphm = np.array([0, np.pi])
+
+E_in_amp = 1
+
+#%%
+Etm_in = xr.DataArray([E_in_amp, 0], dims="comp").assign_coords(comp=["x", "y"])
+# x成分=test_drs2, y成分=0 のベクトル (dims: comp, theta_s, height)
+Etm_ref_x = xr.concat([test_drs2, xr.zeros_like(test_drs2)], dim="comp").assign_coords(comp=["x", "y"])
+
+# 回転角 ganma = -2θ (theta_sは度なのでラジアンに変換)
+ganma = -2 * np.radians(Etm_ref_x["theta_s"])
+
+# theta_sごとに回転行列 [[cos, -sin], [sin, cos]] をかける
+Ex = Etm_ref_x.sel(comp="x")
+Ey = Etm_ref_x.sel(comp="y")
+Etm_ref = xr.concat([np.cos(ganma) * Ex - np.sin(ganma) * Ey,
+                     np.sin(ganma) * Ex + np.cos(ganma) * Ey], dim="comp").assign_coords(comp=["x", "y"])
+
+#%%
+Etm_obs = Etm_in + Etm_ref
+
+Etm_obs_norm = np.linalg.norm(Etm_obs, axis=0)
+Etm_obs_norm = xr.DataArray(Etm_obs_norm, dims=["theta_s", "height"]).assign_coords(theta_s=Etm_ref_x["theta_s"], height=Etm_ref_x["height"])
+
+Etm_obs_norm
+
+#%%
+fig, ax = uplt.subplots(figsize=(8,5), suptitle="Amplitude of incident+reflection <TM mode>")
+ax.plot(ald, Etm_obs_norm, cycle=cycle, label=[f"{h_lab[x]}km" for x in range(len(h_lab))], legend="ur")
+ax.format(xlabel="s/c angle", ylabel="amplitude of mixed radio wave")
+uplt.show()

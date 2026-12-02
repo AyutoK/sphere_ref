@@ -38,9 +38,12 @@ def params():
 
     return tlist, fp_nc, height, ref_coords, plot_colors, cycle, sigma_thetas, sigma_phis, sigma_theta_rads, sigma_phi_rads
 
-def calc(tlist, height, ref_coords, sigma_thetas, sigma_phis, ampl_mode=False):
+def calc(tlist, height, ref_coords, sigma_thetas, sigma_phis, ampl_mode=False, ths=None):
 
-    ths = np.arange(0,91,1) #入射角(0-90deg)
+    if ths is None:
+        ths = np.arange(0, 91, 1)  # 入射角(0-90deg)
+    ths = np.asarray(ths)
+    ths_rad = np.radians(ths)
     ths_rad = np.radians(ths)
 
     # aldが都度上書きされてしまっていたため、targetごとに保存(辞書型)
@@ -69,13 +72,13 @@ def calc(tlist, height, ref_coords, sigma_thetas, sigma_phis, ampl_mode=False):
 
         dr2_p = xr.concat([dr_p,Rfdd], dim="ref_type", join="outer") #球面による効果+反射率
         
-        print("current target:", t)
+        print("calculating target...", t)
         #print("R2s:", R2s)
         
         if t=="moon" or t=="moon3":
-            lm = 1000
+            lm = 1000 # 波長(m) 想定は10MHzの電波(AKR)
         elif t=="ganymede" or t=="ganymede2" or t=="europa" or t=="calisto":
-            lm = 100 # 波長(m) 想定は100MHzの電波
+            lm = 100 # 波長(m) 想定は100MHzの電波(HOM)
 
         H = (R2s - 1) * R_moon # 探査機高度(m)
         Hc = height * 1000
