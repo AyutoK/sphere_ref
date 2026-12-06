@@ -82,16 +82,17 @@ Etm_in = xr.DataArray([E_in_amp, 0], dims="comp").assign_coords(comp=["x", "y"])
 # x成分=test_drs2, y成分=0 のベクトル (dims: comp, theta_s, height)
 Etm_ref_x = xr.concat([test_drs2, xr.zeros_like(test_drs2)], dim="comp").assign_coords(comp=["x", "y"])
 
-# 回転角 ganma = -2θ (theta_sは度なのでラジアンに変換)
+# 回転角 ganma = - 2θ (theta_sは度なのでラジアンに変換)
 ganma = -2 * np.radians(Etm_ref_x["theta_s"])
+gamma = np.pi + ganma
 
 # theta_sごとに回転行列 [[cos, -sin], [sin, cos]] をかける
 Ex = Etm_ref_x.sel(comp="x")
 Ey = Etm_ref_x.sel(comp="y")
-Etm_ref = xr.concat([np.cos(ganma) * Ex - np.sin(ganma) * Ey,
-                     np.sin(ganma) * Ex + np.cos(ganma) * Ey], dim="comp").assign_coords(comp=["x", "y"])
+Etm_ref = xr.concat([np.cos(gamma) * Ex - np.sin(gamma) * Ey,
+                     np.sin(gamma) * Ex + np.cos(gamma) * Ey], dim="comp").assign_coords(comp=["x", "y"])
 
-#%%
+# とりあえず位相差0とする
 Etm_obs = Etm_in + Etm_ref
 
 Etm_obs_norm = np.linalg.norm(Etm_obs, axis=0)
@@ -100,7 +101,40 @@ Etm_obs_norm = xr.DataArray(Etm_obs_norm, dims=["theta_s", "height"]).assign_coo
 Etm_obs_norm
 
 #%%
+# TMモードの振幅(入射面上)
+
 fig, ax = uplt.subplots(figsize=(8,5), suptitle="Amplitude of incident+reflection <TM mode>")
 ax.plot(ald, Etm_obs_norm, cycle=cycle, label=[f"{h_lab[x]}km" for x in range(len(h_lab))], legend="ur")
+ax.format(xlabel="s/c angle", ylabel="amplitude of mixed radio wave")
+fig.savefig(fp + f"amp_inc_ref_TM.png")
+uplt.show()
+
+#%%
+# x成分とy成分を別々に書く
+
+lss = ["--" ,":"]
+
+fig, ax = uplt.subplots(figsize=(8,5), suptitle="x/y components of incident+reflection <TM mode>")
+for c in [0, 1]:
+    ls = lss[c]
+    cor = ["x", "y"][c]
+    ax.plot(ald, Etm_obs.sel(comp=cor), cycle=cycle, ls=ls, label=[f"{h_lab[x]}km {cor}" for x in range(len(h_lab))], legend="ur")
+ax.format(xlabel="s/c angle", ylabel="amplitude of mixed radio wave")
+fig.savefig(fp + f"xy_inc_ref_TM.png")
+uplt.show()
+
+#%%
+fig, ax = uplt.subplots(figsize=(8,5), suptitle="Amplitude of incident+reflection <TM mode>")
+ax.plot(Etm_obs_norm, cycle=cycle, label=[f"{h_lab[x]}km" for x in range(len(h_lab))], legend="ur")
+ax.format(xlabel="incident angle", ylabel="amplitude of mixed radio wave")
+uplt.show()
+
+lss = ["--" ,":"]
+
+fig, ax = uplt.subplots(figsize=(8,5), suptitle="x/y components of incident+reflection <TM mode>")
+for c in [0, 1]:
+    ls = lss[c]
+    cor = ["x", "y"][c]
+    ax.plot(Etm_obs.sel(comp=cor), cycle=cycle, ls=ls, label=[f"{h_lab[x]}km {cor}" for x in range(len(h_lab))], legend="ur")
 ax.format(xlabel="s/c angle", ylabel="amplitude of mixed radio wave")
 uplt.show()
