@@ -9,7 +9,7 @@ import pandas as pd
 
 tlist, fp_nc, height, ref_coords, plot_colors, cycle, sigma_thetas, sigma_phis, sigma_theta_rads, sigma_phi_rads = srl.refls.params()
 
-ths_det = np.linspace(0,90,1000, endpoint=True)
+ths_det = np.linspace(0,90,10000, endpoint=True)
 
 drs_p, aldic = srl.refls.calc(tlist, height, ref_coords, sigma_thetas, sigma_phis, ampl_mode=True, ths=ths_det) # ampl_mode=Trueで偏波解析用に振幅の反射率を考える
 
@@ -77,7 +77,6 @@ dphm = np.array([0, np.pi])
 
 E_in_amp = 1
 
-#%%
 Etm_in = xr.DataArray([E_in_amp, 0], dims="comp").assign_coords(comp=["x", "y"])
 # x成分=test_drs2, y成分=0 のベクトル (dims: comp, theta_s, height)
 Etm_ref_x = xr.concat([test_drs2, xr.zeros_like(test_drs2)], dim="comp").assign_coords(comp=["x", "y"])
@@ -98,7 +97,11 @@ Etm_obs = Etm_in + Etm_ref
 Etm_obs_norm = np.linalg.norm(Etm_obs, axis=0)
 Etm_obs_norm = xr.DataArray(Etm_obs_norm, dims=["theta_s", "height"]).assign_coords(theta_s=Etm_ref_x["theta_s"], height=Etm_ref_x["height"])
 
-Etm_obs_norm
+# とりあえず位相差piとする
+Etm_obs_pi = Etm_in - Etm_ref
+
+Etm_obs_norm_pi = np.linalg.norm(Etm_obs_pi, axis=0)
+Etm_obs_norm_pi = xr.DataArray(Etm_obs_norm_pi, dims=["theta_s", "height"]).assign_coords(theta_s=Etm_ref_x["theta_s"], height=Etm_ref_x["height"])
 
 #%%
 # TMモードの振幅(入射面上)
@@ -123,7 +126,6 @@ ax.format(xlabel="s/c angle", ylabel="amplitude of mixed radio wave")
 fig.savefig(fp + f"xy_inc_ref_TM.png")
 uplt.show()
 
-#%%
 fig, ax = uplt.subplots(figsize=(8,5), suptitle="Amplitude of incident+reflection <TM mode>")
 ax.plot(Etm_obs_norm, cycle=cycle, label=[f"{h_lab[x]}km" for x in range(len(h_lab))], legend="ur")
 ax.format(xlabel="incident angle", ylabel="amplitude of mixed radio wave")
@@ -137,4 +139,36 @@ for c in [0, 1]:
     cor = ["x", "y"][c]
     ax.plot(Etm_obs.sel(comp=cor), cycle=cycle, ls=ls, label=[f"{h_lab[x]}km {cor}" for x in range(len(h_lab))], legend="ur")
 ax.format(xlabel="s/c angle", ylabel="amplitude of mixed radio wave")
+uplt.show()
+
+#%%
+# 光路差による位相のズレを考慮
+# 電場ベクトルの矢印を書く
+
+dL = srl.pol.calc_disdif(ald)
+dL *= R_moon # 単位を衛星半径単位→[m]へ
+
+dph = srl.pol.calc_phasedif(dL, wl)
+
+# dph (pandas DataFrame: theta_s × height) をEtm_refと同じ座標のDataArrayに変換
+dph_xr = xr.DataArray(
+    np.asarray(dph),
+    dims=["theta_s", "height"],
+    coords={"theta_s": Etm_ref["theta_s"], "height": Etm_ref["height"]},
+)
+phase = np.exp(1j * dph_xr)  # comp次元は掛け算時に自動でbroadcastされる
+
+Etm_in_ts = Etm_in
+Etm_ref_ts = Etm_ref * phase
+Etm_obs_ts = Etm_in_ts + Etm_ref_ts  # dims: (comp, theta_s, height), complex
+
+# 合成ベクトルの大きさ |E| = sqrt(|Ex|^2 + |Ey|^2)
+Etm_obs_ts_norm = np.sqrt((np.abs(Etm_obs_ts) ** 2).sum("comp"))
+
+#%%
+fig, ax = uplt.subplots(figsize=(8,5), suptitle="amplitude TM w/ considering phase dif")
+ax.format(xlim=(10,20), xlabel="incident angle", ylabel="amplitude of mixed wave")
+ax.plot(Etm_obs_ts_norm, cycle=cycle)
+ax.plot(Etm_obs_norm, cycle=cycle, ls="--")
+ax.plot(Etm_obs_norm_pi, cycle=cycle, ls="--")
 uplt.show()
