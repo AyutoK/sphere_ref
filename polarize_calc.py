@@ -42,19 +42,12 @@ dL *= R_moon # 単位を衛星半径単位→[m]へ
 
 dph = srl.pol.calc_phasedif(dL, wl)
 
-dL
-
-#%%
-np.degrees(dph)
-
-#%%
 E_in_amp = 1
 
 E_obs_amp = E_in_amp * (1 + test_drs1 * np.cos(dph))
 
 h_lab = E_obs_amp.coords["height"].values
 
-#%%
 xmin = 35
 xmax = 45
 
@@ -172,3 +165,109 @@ ax.plot(Etm_obs_ts_norm, cycle=cycle)
 ax.plot(Etm_obs_norm, cycle=cycle, ls="--")
 ax.plot(Etm_obs_norm_pi, cycle=cycle, ls="--")
 uplt.show()
+
+#%%
+# 偏波解析3: TMモードの偏波の様子
+# 位相差0&piでまずはやる
+Etm_obs_us_ls = [Etm_obs, Etm_obs_pi]
+
+# 光速と波長と角速度
+c = 3e8
+omega = c / wl * 2 * np.pi
+
+# 時間軸
+pert = np.linspace(0, 2 * np.pi / omega, 10000)
+
+# 1周期分の位相 comp次元とぶつからないよう、時間次元"t"を持つDataArrayにする
+tphase_el = xr.DataArray(np.exp(1j * (pert * omega)), dims="t", coords={"t": pert})
+
+# 代表して入射角0,45,60,90、高度1kmを使ってみる
+samp_ts = [0, 45, 60, 90]
+
+# Etm_el_ls[i]: i番目の位相差(0, pi)  各要素 dims: (comp, theta_s, t)
+Etm_el_ls = []
+for Etm_obs_el in Etm_obs_us_ls:
+    # theta_sにリストを渡すと、theta_s軸を残したまま複数の入射角をまとめて取り出せる
+    Etm_us = Etm_obs_el.sel(theta_s=samp_ts, method="nearest").sel(height=1)
+    Etm_el = Etm_us * tphase_el
+    Etm_el_ls.append(Etm_el)
+
+Etm_el_ls[0]
+
+#%%
+# 偏波の楕円: 入射角ごとにサブプロットを分け、位相差0とpiを重ねて描く
+# 観測される電場は Re[E * exp(i ωt)] なので実部をとる
+
+labels = [r"$\Delta\phi = 0$", r"$\Delta\phi = \pi$"]
+lss = ["-", "--"]
+
+# 全パネルで軸の範囲をそろえる(楕円の形を比べやすくするため)
+lim = 1.1 * max(float(np.abs(Etm_el).max()) for Etm_el in Etm_el_ls)
+
+# refaspect=1で縦横比を1:1にする(楕円がゆがまないように)
+fig, axs = uplt.subplots(ncols=2, nrows=2, refwidth=3.5, refaspect=1, suptitle="polarization of TM mode (height 1km)")
+
+for i, ax in enumerate(axs):
+    for Etm_el, label, ls in zip(Etm_el_ls, labels, lss):
+        Etm_el_ts = Etm_el.isel(theta_s=i)
+        Ex = Etm_el_ts.sel(comp="x").real.values
+        Ey = Etm_el_ts.sel(comp="y").real.values
+        ax.plot(Ex, Ey, ls=ls, label=label)
+
+    ts_val = float(Etm_el_ls[0]["theta_s"].values[i])
+    ax.format(title=f"incident angle = {ts_val:.1f} deg")
+
+axs.format(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="Ex", ylabel="Ey")
+axs[0].legend(loc="ur")
+fig.savefig(fp + "pol_ellipse_TM.png")
+uplt.show()
+
+#%%
+# 光路差を考慮した位相差をつける
+dph_xr = xr.DataArray(
+    np.asarray(dph),
+    dims=["theta_s", "height"],
+    coords={"theta_s": Etm_ref["theta_s"], "height": Etm_ref["height"]},
+)
+phase = np.exp(1j * dph_xr)  # comp次元は掛け算時に自動でbroadcastされる
+
+Etm_obs_ts = Etm_in_ts + Etm_ref_ts * phase  # dims: (comp, theta_s, height), complex
+
+# 1周期分の位相 comp次元とぶつからないよう、時間次元"t"を持つDataArrayにする
+tphase_el = xr.DataArray(np.exp(1j * (pert * omega)), dims="t", coords={"t": pert})
+
+# 代表して入射角0,45,60,90、高度1kmを使ってみる
+samp_ts = [0, 45, 50, 90]
+
+Etm_us = Etm_obs_ts.sel(theta_s=samp_ts, method="nearest").sel(height=1)
+Etm_obs_el = Etm_us * tphase_el
+
+Etm_obs_el
+
+#%%
+# 偏波の楕円: 入射角ごとにサブプロットを分け、位相差0とpiを重ねて描く
+lim = 1.1 * np.array([np.abs(Etm_obs_el.sel(theta_s=ts, method="nearest")).max() for ts in samp_ts]).max()
+
+# refaspect=1で縦横比を1:1にする(楕円がゆがまないように)
+fig, axs = uplt.subplots(ncols=2, nrows=2, refwidth=3.5, refaspect=1, suptitle="polarization of TM mode (height 1km)")
+
+for i, ax in enumerate(axs):
+    Etm_el_ts = Etm_obs_el.isel(theta_s=i)
+    Ex = Etm_el_ts.sel(comp="x").real.values
+    Ey = Etm_el_ts.sel(comp="y").real.values
+    ax.plot(Ex, Ey, c="orange")
+
+    ts_val = float(Etm_obs_el["theta_s"].values[i])
+    ax.format(title=f"incident angle = {ts_val:.1f} deg")
+
+axs.format(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="Ex", ylabel="Ey")
+fig.savefig(fp + "pol_ellipse_TM.png")
+uplt.show()
+
+#%%
+
+a = np.array([1,2])
+b = np.arange(1,6,1)
+
+c = [[x * b for x in a]]
+c
