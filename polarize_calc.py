@@ -219,7 +219,7 @@ for i, ax in enumerate(axs):
 
 axs.format(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="Ex", ylabel="Ey")
 axs[0].legend(loc="ur")
-fig.savefig(fp + "pol_ellipse_TM.png")
+fig.savefig(fp + "pol_ellipse_TM_0_pi.png")
 uplt.show()
 
 #%%
